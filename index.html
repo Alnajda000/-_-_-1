@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رحلة الغذاء الذكي 🍎</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+  body { font-family:'Cairo', sans-serif; margin:0; overflow:hidden; background: linear-gradient(to bottom,#87CEFA,#fff); }
+  #game-container {position:relative; width:100%; height:100vh; overflow:hidden; background:#cce7ff;}
+  #player {position:absolute; bottom:20px; left:50%; transform:translateX(-50%); width:60px; transition:0.1s;}
+  .food {position:absolute; width:50px; font-size:2rem; cursor:pointer;}
+  #scoreboard {position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:1.5rem; font-weight:bold; background:rgba(255,255,255,0.8); padding:0.5rem 1rem; border-radius:12px;}
+  #result-screen {position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); color:white; display:flex; flex-direction:column; justify-content:center; align-items:center; font-size:1.5rem; display:none; text-align:center; padding:1rem;}
+  #result-screen button {margin-top:20px; padding:10px 20px; font-size:1rem; border:none; border-radius:8px; background:#4ade80; color:#fff; cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="scoreboard">النقاط: 0</div>
+  <img id="player" src="https://i.ibb.co/4m2w3yF/hijab-girl.png" alt="شخصية" />
+</div>
+<div id="result-screen">
+  <div id="result-message"></div>
+  <div id="result-info"></div>
+  <button onclick="restartGame()">ابدأ جولة جديدة</button>
+</div>
+
+<script>
+const player = document.getElementById('player');
+const container = document.getElementById('game-container');
+const scoreboard = document.getElementById('scoreboard');
+const resultScreen = document.getElementById('result-screen');
+const resultMessage = document.getElementById('result-message');
+const resultInfo = document.getElementById('result-info');
+
+let score = 0;
+let foods = [];
+let gameInterval;
+let playerX = window.innerWidth/2;
+const playerSpeed = 15;
+const totalFoods = 30;
+let collectedFoods = 0;
+let healthyCount = 0;
+let unhealthyCount = 0;
+
+// الأصوات
+const healthySound = new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
+const unhealthySound = new Audio("https://actions.google.com/sounds/v1/cartoon/boing.ogg");
+
+// الأطعمة
+const foodList = [
+  {emoji:"🥗", type:"healthy"},
+  {emoji:"🍎", type:"healthy"},
+  {emoji:"🥕", type:"healthy"},
+  {emoji:"🍞", type:"healthy"},
+  {emoji:"💧", type:"healthy"},
+  {emoji:"🍔", type:"unhealthy"},
+  {emoji:"🍟", type:"unhealthy"},
+  {emoji:"🍩", type:"unhealthy"},
+  {emoji:"🥤", type:"unhealthy"},
+  {emoji:"🍰", type:"unhealthy"}
+];
+
+// الحركة
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='ArrowLeft'){ playerX -= playerSpeed; }
+  if(e.key==='ArrowRight'){ playerX += playerSpeed; }
+  if(playerX<0) playerX=0;
+  if(playerX>window.innerWidth-60) playerX=window.innerWidth-60;
+  player.style.left = playerX + "px";
+});
+
+// إنشاء الطعام
+function spawnFood(){
+  const foodData = foodList[Math.floor(Math.random()*foodList.length)];
+  const foodElem = document.createElement('div');
+  foodElem.className='food';
+  foodElem.textContent=foodData.emoji;
+  foodElem.dataset.type = foodData.type;
+  foodElem.style.top='0px';
+  foodElem.style.left=Math.random()*(window.innerWidth-50)+'px';
+  container.appendChild(foodElem);
+  foods.push(foodElem);
+}
+
+// تحديث موقع الطعام
+function moveFoods(){
+  for(let i=foods.length-1;i>=0;i--){
+    const f = foods[i];
+    let top = parseInt(f.style.top);
+    top += 3;
+    f.style.top = top+'px';
+    // اصطدام
+    const playerRect = player.getBoundingClientRect();
+    const foodRect = f.getBoundingClientRect();
+    if(!(playerRect.right < foodRect.left || playerRect.left > foodRect.right || playerRect.bottom < foodRect.top || playerRect.top > foodRect.bottom)){
+      // تم جمع الطعام
+      collectedFoods++;
+      if(f.dataset.type==='healthy'){ score++; healthyCount++; healthySound.play(); }
+      else { score--; unhealthyCount++; unhealthySound.play(); }
+      scoreboard.textContent='النقاط: '+score;
+      f.remove();
+      foods.splice(i,1);
+    } else if(top>window.innerHeight){
+      // أزال الطعام إذا وصل أسفل الشاشة
+      f.remove();
+      foods.splice(i,1);
+    }
+  }
+  // انتهاء اللعبة
+  if(collectedFoods>=totalFoods){
+    endGame();
+  }
+}
+
+// انتهاء اللعبة
+function endGame(){
+  clearInterval(gameInterval);
+  container.style.display='none';
+  resultScreen.style.display='flex';
+  let ratio = healthyCount/totalFoods;
+  if(ratio>0.7){
+    resultMessage.textContent="رائع! جسمك ممتنّ لك 🌟 استمر في أسلوب حياتك الصحي!";
+    resultInfo.textContent="معلومة: تناول الأطعمة الغنية بالألياف يساعد على الشعور بالشبع ويحافظ على صحة الجهاز الهضمي.";
+  } else if(ratio>0.3){
+    resultMessage.textContent="جيد! أنت في الطريق الصحيح 👏 حاول اختيار الطعام الصحي أكثر المرات القادمة.";
+    resultInfo.textContent="معلومة: تناول الماء قبل الوجبات يساعدك على التحكم بالجوع.";
+  } else {
+    resultMessage.textContent="أوه لا! يبدو أنك أكثرت من الوجبات السريعة 😅 حاول التوازن في المرة القادمة.";
+    resultInfo.textContent="معلومة: ممارسة الرياضة 30 دقيقة يوميًا تساعد على تحسين المزاج والحفاظ على اللياقة.";
+  }
+}
+
+// إعادة اللعبة
+function restartGame(){
+  score=0;
+  collectedFoods=0;
+  healthyCount=0;
+  unhealthyCount=0;
+  foods.forEach(f=>f.remove());
+  foods=[];
+  container.style.display='block';
+  resultScreen.style.display='none';
+  scoreboard.textContent='النقاط: 0';
+  gameInterval = setInterval(()=>{
+    if(Math.random()<0.05) spawnFood();
+    moveFoods();
+  },20);
+}
+
+// بدء اللعبة
+restartGame();
+</script>
+</body>
+</html>
